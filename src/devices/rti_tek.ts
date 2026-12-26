@@ -1275,6 +1275,7 @@ export const definitions: DefinitionWithExtend[] = [
                 commands: {},
                 commandsResponse: {},
             }),
+            m.identify({isSleepy: true}),
             sth1zTemperature(),
             m.humidity({reporting: false}),
             m.battery({percentageReporting: false}),

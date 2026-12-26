@@ -12,6 +12,11 @@ const temperatureUnitMetaKey = "rtiTekTemperatureUnit";
 const productNameMetaKey = "rtiTekProductName";
 const confirmedTemperatureValuesMetaKey = "rtiTekConfirmedTemperatureValues";
 const temperatureWriteThresholdCelsius = 0.1;
+const fahrenheitPerCelsius = 9 / 5;
+const comfortTemperatureMinCelsius = -30;
+const comfortTemperatureMaxCelsius = 60;
+const comfortTemperatureMinFahrenheit = comfortTemperatureMinCelsius * fahrenheitPerCelsius + 32;
+const comfortTemperatureMaxFahrenheit = comfortTemperatureMaxCelsius * fahrenheitPerCelsius + 32;
 
 type HumidityComfortLimits = {
     humidityLower: number;
@@ -474,7 +479,7 @@ function sth1zDerivedEnvironment(): ModernExtend {
 
                 if (
                     !Number.isFinite(normalized) ||
-                    (temperatureSetting && (normalized < -20 || normalized > 60)) ||
+                    (temperatureSetting && (normalized < comfortTemperatureMinCelsius || normalized > comfortTemperatureMaxCelsius)) ||
                     (!temperatureSetting && (normalized < 0 || normalized > 100))
                 ) {
                     throw new Error(`${key} is outside its supported range`);
@@ -579,15 +584,15 @@ function sth1zDerivedEnvironment(): ModernExtend {
                 .numeric(comfortStateKeys.temperatureLower, ea.STATE_SET)
                 .withCategory("config")
                 .withUnit(fahrenheit ? "°F" : "°C")
-                .withValueMin(fahrenheit ? -4 : -20)
-                .withValueMax(fahrenheit ? 140 : 60)
+                .withValueMin(fahrenheit ? comfortTemperatureMinFahrenheit : comfortTemperatureMinCelsius)
+                .withValueMax(fahrenheit ? comfortTemperatureMaxFahrenheit : comfortTemperatureMaxCelsius)
                 .withValueStep(fahrenheit ? 0.2 : 0.1),
             e
                 .numeric(comfortStateKeys.temperatureUpper, ea.STATE_SET)
                 .withCategory("config")
                 .withUnit(fahrenheit ? "°F" : "°C")
-                .withValueMin(fahrenheit ? -4 : -20)
-                .withValueMax(fahrenheit ? 140 : 60)
+                .withValueMin(fahrenheit ? comfortTemperatureMinFahrenheit : comfortTemperatureMinCelsius)
+                .withValueMax(fahrenheit ? comfortTemperatureMaxFahrenheit : comfortTemperatureMaxCelsius)
                 .withValueStep(fahrenheit ? 0.2 : 0.1),
         ];
     };

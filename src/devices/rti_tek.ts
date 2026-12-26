@@ -104,8 +104,15 @@ function round(value: number, precision: number): number {
     return Number(value.toFixed(precision));
 }
 
+function getTemperatureUnit(device: ExposeDevice | undefined): "celsius" | "fahrenheit" | undefined {
+    if (device === undefined || "isDummyDevice" in device) return undefined;
+
+    const unit = device.meta?.[temperatureUnitMetaKey];
+    return unit === "celsius" || unit === "fahrenheit" ? unit : undefined;
+}
+
 function isFahrenheit(device: ExposeDevice | undefined): boolean {
-    return device !== undefined && !("isDummyDevice" in device) && device.meta?.[temperatureUnitMetaKey] === "fahrenheit";
+    return getTemperatureUnit(device) === "fahrenheit";
 }
 
 function setTemperatureUnit(device: Zh.Device | undefined, fahrenheit: boolean) {
@@ -336,6 +343,13 @@ function defaultComfortState(state: Record<string, unknown>, fahrenheit: boolean
     }
 
     return defaults;
+}
+
+function defaultComfortTemperatureState(fahrenheit: boolean) {
+    return {
+        [comfortStateKeys.temperatureLower]: round(toDisplayTemperature(humidityComfortDefaults.temperatureLower, fahrenheit), 1),
+        [comfortStateKeys.temperatureUpper]: round(toDisplayTemperature(humidityComfortDefaults.temperatureUpper, fahrenheit), 1),
+    };
 }
 
 function deriveEnvironment(temperature: number | undefined, humidity: number | undefined, state: Record<string, unknown>, fahrenheit: boolean) {
@@ -588,7 +602,8 @@ function sth1zTemperatureUnit(): ModernExtend {
         convert: (_model, msg, _publish, _options, meta) => {
             if (msg.data.temperatureUnit === undefined) return;
             const fahrenheit = Number(msg.data.temperatureUnit) === 1;
-            const previousFahrenheit = isFahrenheit(meta.device);
+            const previousUnit = getTemperatureUnit(meta.device);
+            const previousFahrenheit = previousUnit === "fahrenheit";
 
             setTemperatureUnit(meta.device, fahrenheit);
             if (previousFahrenheit !== fahrenheit) {
@@ -597,7 +612,16 @@ function sth1zTemperatureUnit(): ModernExtend {
 
             return {
                 temperature_unit: fahrenheit ? "fahrenheit" : "celsius",
-                ...convertTemperatureState(meta.state ?? {}, previousFahrenheit, fahrenheit),
+                // A rejoined STHZB has no device-side comfort temperature settings to restore.
+                ...(previousUnit === undefined
+                    ? isSth2z(meta.device)
+                        ? {}
+                        : defaultComfortTemperatureState(fahrenheit)
+                    : // A read response synchronizes device state and must not reinterpret
+                      // cached display values using a stale unit from a prior join.
+                      msg.type === "attributeReport" && previousFahrenheit !== fahrenheit
+                      ? convertTemperatureState(meta.state ?? {}, previousFahrenheit, fahrenheit)
+                      : {}),
             };
         },
     };

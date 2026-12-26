@@ -236,14 +236,21 @@ describe("Rti-Tek STHZB converter", () => {
         expect(endpoint.write).toHaveBeenLastCalledWith("rtiTekFd22", {temperatureAlarmUpper: 2000});
     });
 
-    it("updates state and UI capabilities when the device reports its temperature unit", () => {
+    it("uses the first reported temperature unit without converting stale state", () => {
         const {result, meta} = runFz(
             "rtiTekFd22",
             {temperatureUnit: 1},
             {temperature: 20, temperature_alarm_lower: -30, temperature_alarm_upper: 60},
         );
 
-        expect(result).toMatchObject({temperature_unit: "fahrenheit", temperature: 68, temperature_alarm_lower: -22, temperature_alarm_upper: 140});
+        expect(result).toMatchObject({
+            temperature_unit: "fahrenheit",
+            comfort_temperature_lower_limit: 68,
+            comfort_temperature_upper_limit: 78.8,
+        });
+        expect(result).not.toHaveProperty("temperature");
+        expect(result).not.toHaveProperty("temperature_alarm_lower");
+        expect(result).not.toHaveProperty("temperature_alarm_upper");
         expect(device.meta.rtiTekTemperatureUnit).toBe("fahrenheit");
         expect(meta.deviceExposesChanged).toHaveBeenCalledOnce();
     });
